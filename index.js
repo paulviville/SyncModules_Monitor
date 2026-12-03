@@ -6,6 +6,7 @@ import ClientManager from "./ClientManager.js";
 import GUI from './three/libs/lil-gui.module.min.js';
 import GUIRegistry, { GUICore } from './SyncModulesTUI/index.js';
 import GUIController from './GUIController.js';
+import MonitorController, { MONITOR_MODES } from './MonitorController.js';
 import ImageImportController from './SyncModulesViews/Controllers/ImageImportController.js';
 import { uuid } from './SyncModules/index.js';
 
@@ -103,8 +104,36 @@ resize();
 // s.add(params, 'showGrid').onChange(v => grid.visible = v);
 
 
+const monitorController = new MonitorController( {
+	sceneController: clientManager.sceneController,
+	modulesRegistry: clientManager.modulesRegistry,
+	viewsRegistry: clientManager.viewsRegistry,
+	container: viewport,
+} );
+window.monitorController = monitorController;
+
 const guiController = new GUIController( );
+guiController.addMonitoringPanel( monitorController );
 guiController.modulesRegistry = clientManager.modulesRegistry;
+
+/// 1 / 2 / 3: modes, left / right: previous / next camera ( followed ), H: sidebar, F: fullscreen
+window.addEventListener( "keydown", ( event ) => {
+	if ( event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.( "input, textarea, select, [contenteditable]" ) ) {
+		return;
+	}
+
+	switch ( event.key ) {
+		case "1": monitorController.mode = MONITOR_MODES.overview; break;
+		case "2": monitorController.mode = MONITOR_MODES.follow; break;
+		case "3": monitorController.mode = MONITOR_MODES.grid; break;
+		case "ArrowRight": monitorController.followNext( 1 ); break;
+		case "ArrowLeft": monitorController.followNext( -1 ); break;
+		case "h": case "H": toggleSidebar( ); break;
+		case "f": case "F": toggleFullscreen( ); break;
+		default: return;
+	}
+	event.preventDefault( );
+} );
 
 
 //window.testImageModule = ( x = 0, y = 0, z = 0 ) => {

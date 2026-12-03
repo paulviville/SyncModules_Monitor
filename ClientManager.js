@@ -30,7 +30,9 @@ const DEFAULT_INSTANCE_UUID = "00000000-0000-0000-0000-000000000000";
 /**
  * Client of SyncModules_Server: the modules, their views and the instance they are shared in.
  *
- * Owned modules ( created here, like the camera ) belong to this client: they are sent when joining an
+ * The client camera is not a CameraModule: it is never sent ( see MonitorController ).
+ *
+ * Owned modules ( created here ) belong to this client: they are sent when joining an
  * instance, removed from it when leaving, and sent again if another peer removes them.
  * Modules of the other peers are only kept while in the instance.
  */
@@ -41,7 +43,6 @@ export default class ClientManager {
 	#viewsRegistry;
 	#sceneController;
 	#modulesOwned = new Set( ); /// UUIDs
-	#cameraModule;
 	#sendFn;
 
 	#instanceUUID; /// joined instance
@@ -66,10 +67,6 @@ export default class ClientManager {
 		this.#modulesRegistry.setOnChange( this.#modulesRegistry.commands.removeModule,
 			( { UUID } ) => this.#modulesOwned.delete( UUID )
 		);
-
-		const cameraModule = this.addModule( "CameraModule", true, true, false );
-		this.#sceneController.controls.setModule( cameraModule );
-		this.#cameraModule = cameraModule;
 
 		this.#clientNetwork.setCallbacks( {
 			onOpen: ( ) => {
@@ -97,9 +94,6 @@ export default class ClientManager {
 			removeModule: ( moduleUUID ) => {
 				this.removeModule( moduleUUID, true );
 			},
-			getCameraModule: ( ) => {
-				return this.#cameraModule;
-			}
 		} );
 	}
 
@@ -256,10 +250,6 @@ export default class ClientManager {
 
 	get sceneController ( ) {
 		return this.#sceneController;
-	}
-
-	get cameraModule ( ) {
-		return this.#cameraModule;
 	}
 
 	/**

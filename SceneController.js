@@ -19,6 +19,7 @@ export default class SceneController {
 	#orbitControls;
 	#sceneGraphController;
 	#onRender;
+	#renderView;
 
 	#controls;
 
@@ -94,7 +95,11 @@ export default class SceneController {
 	}
 
 	#animate ( time, frame ) {
-		this.#renderer.render(this.#scene, this.#camera);
+		if ( this.#renderView ) {
+			this.#renderView( this.#renderer, this.#scene, this.#camera );
+		} else {
+			this.#renderer.render(this.#scene, this.#camera);
+		}
 		this.#onRender?.( time, frame );
 	}
 
@@ -132,6 +137,14 @@ export default class SceneController {
 
 	set onRender ( callback ) {
 		this.#onRender = callback;
+	}
+
+	/**
+	 * Replaces the default render ( scene from the client camera ).
+	 * @param {( renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera ) => void} [callback]
+	 */
+	set renderView ( callback ) {
+		this.#renderView = callback;
 	}
 
 

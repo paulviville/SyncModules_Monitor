@@ -3,6 +3,8 @@ import GUI from './three/libs/lil-gui.module.min.js';
 import GUIRegistry from './SyncModulesTUI/index.js';
 import { ModuleTypes, uuid } from './SyncModules/index.js';
 import GLBImportController from './SyncModulesViews/Controllers/GLBImportController.js';
+import CameraModule from './SyncModules/CameraModule.js';
+import { MONITOR_MODES } from './MonitorController.js';
 
 const sidebar = document.getElementById('sidebar');
 
@@ -16,7 +18,8 @@ const sidebar = document.getElementById('sidebar');
  */
 
 /**
- * Sidebar: connection, instances, module creation and one folder per module ( GUIRegistry ).
+ * Sidebar: connection, instances, monitoring, module creation and one folder per module ( GUIRegistry,
+ * collapsed ). CameraModules belong to other users: their folders are read only.
  */
 export default class GUIController {
 	#gui = new GUI( {
@@ -59,9 +62,74 @@ export default class GUIController {
 	/** @type {Partial<InstanceActions>} */
 	#instanceActions = { };
 
+	#monitoring = {
+		folder: undefined,
+		controllers: {
+
+		},
+		monitor: undefined,
+		mode: MONITOR_MODES.overview,
+		camera: "",
+		cameras: 0,
+	}
+
 	constructor ( ) {
 		this.#addConnectionPanel( );
 		this.#addInstancePanel( );
+	}
+
+	/**
+	 * Mode, followed camera and number of cameras of a MonitorController.
+	 * @param {import( "./MonitorController.js" ).default} monitor
+	 */
+	addMonitoringPanel ( monitor ) {
+		const folder = this.#gui.addFolder( "Monitoring" );
+		this.#monitoring.folder = folder;
+		this.#monitoring.monitor = monitor;
+
+		const controllers = this.#monitoring.controllers;
+		controllers.mode = folder.add( this.#monitoring, "mode", Object.values( MONITOR_MODES ) )
+			.onChange( ( mode ) => { monitor.mode = mode } );
+		controllers.camera = folder.add( this.#monitoring, "camera", { } );
+		controllers.cameras = folder.add( this.#monitoring, "cameras" ).disable( );
+
+		monitor.setCallbacks( {
+			onCamerasChange: ( ) => this.#updateMonitoringCameras( ),
+			onStateChange: ( ) => this.#updateMonitoringState( ),
+		} );
+		this.#updateMonitoringCameras( );
+		this.#updateMonitoringState( );
+	}
+
+	/**
+	 * Rebuilds the camera choices: "label ( short UUID )" -> UUID, labels are not unique.
+	 */
+	#updateMonitoringCameras ( ) {
+		const { monitor, controllers } = this.#monitoring;
+		const cameras = monitor.cameras;
+
+		const options = { "none": "" };
+		for ( const module of cameras ) {
+			options[ `${ module.label } ( ${ module.UUID.slice( 0, 8 ) } )` ] = module.UUID;
+		}
+
+		this.#monitoring.camera = monitor.followedUUID ?? "";
+		/// options( ) replaces the controller at the end of the folder, without its onChange
+		controllers.camera = controllers.camera.options( options ).name( "camera" )
+			.onChange( ( UUID ) => monitor.follow( UUID || undefined ) );
+		controllers.cameras.domElement.before( controllers.camera.domElement );
+		controllers.camera.updateDisplay( );
+
+		this.#monitoring.cameras = cameras.length;
+		controllers.cameras.updateDisplay( );
+	}
+
+	#updateMonitoringState ( ) {
+		const { monitor, controllers } = this.#monitoring;
+		this.#monitoring.mode = monitor.mode;
+		this.#monitoring.camera = monitor.followedUUID ?? "";
+		controllers.mode.updateDisplay( );
+		controllers.camera.updateDisplay( );
 	}
 
 	#addConnectionPanel ( ) {
@@ -140,6 +208,29 @@ export default class GUIController {
 		this.#addModulesControlPanel( );
 
 		this.#guiRegistry = new GUIRegistry( modulesRegistry, this.gui );
+		this.#guiRegistry.folder.close( );
+
+		/// registered after the GUIRegistry one: the module GUI exists when called
+		for ( const UUID of modulesRegistry.modules.keys( ) ) {
+			this.#lockCameraGUI( { UUID } );
+		}
+		modulesRegistry.setOnChange( modulesRegistry.commands.addModule,
+			( moduleData ) => this.#lockCameraGUI( moduleData )
+		);
+	}
+
+	/**
+	 * Disables every controller of a CameraModule GUI ( delete included ): cameras of other users are not
+	 * controlled from here.
+	 * @param {{ UUID: string }} moduleData
+	 */
+	#lockCameraGUI ( { UUID } ) {
+		if ( !( this.#moduleRegistry.getModule( UUID ) instanceof CameraModule ) ) {
+			return;
+		}
+
+		this.#guiRegistry.getGUI( UUID )?.folder.controllersRecursive( )
+			.forEach( controller => controller.disable( ) );
 	}
 
 	/**

@@ -1,7 +1,7 @@
 {
-  "name": "Items",
-  "short_name": "Items",
-  "description": "Live list of items received from the server",
+  "name": "SyncModules Monitor",
+  "short_name": "Monitor",
+  "description": "Watches the cameras of a SyncModules instance",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
