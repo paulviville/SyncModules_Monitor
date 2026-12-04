@@ -73,9 +73,106 @@ export default class GUIController {
 		cameras: 0,
 	}
 
+	#record = {
+		folder: undefined,
+		controllers: {
+
+		},
+		logger: undefined,
+		replayer: undefined,
+	}
+
 	constructor ( ) {
 		this.#addConnectionPanel( );
 		this.#addInstancePanel( );
+	}
+
+	/**
+	 * Record ( ModulesLogger ) and replay ( ModulesReplayer, synced to the instance ) of the modules.
+	 * No recording while a replay plays, no replay while recording.
+	 * @param {import( "./ModulesLogger.js" ).default} logger
+	 * @param {import( "./ModulesReplayer.js" ).default} replayer
+	 */
+	addRecordPanel ( logger, replayer ) {
+		const folder = this.#gui.addFolder( "Record / Replay" );
+		this.#record.folder = folder;
+		this.#record.logger = logger;
+		this.#record.replayer = replayer;
+
+		const seconds = ( ms ) => ( ms / 1000 ).toFixed( 1 );
+		const display = {
+			get recorded ( ) {
+				return logger.recording || logger.hasLog
+					? `${ logger.recording ? "● " : "" }${ logger.eventsCount } events, ${ seconds( logger.time ) } s`
+					: "none";
+			},
+			get replay ( ) {
+				return replayer.hasLog
+					? `${ replayer.eventIndex } / ${ replayer.eventsCount } events, ${ seconds( replayer.clock ) } / ${ seconds( replayer.duration ) } s`
+					: "none";
+			},
+		};
+
+		const actions = {
+			record: ( ) => logger.record( ),
+			stop: ( ) => logger.stop( ),
+			save: ( ) => logger.save( ),
+			clearRecord: ( ) => logger.clear( ),
+			replayRecord: ( ) => { if ( logger.hasLog ) replayer.load( logger.log ) },
+			load: ( ) => replayer.loadFile( ),
+			play: ( ) => replayer.play( ),
+			pause: ( ) => replayer.pause( ),
+			restart: ( ) => replayer.restart( ),
+			clearReplay: ( ) => replayer.clear( ),
+		};
+		const settings = {
+			get speed ( ) { return replayer.speed },
+			set speed ( speed ) { replayer.speed = speed },
+			get loop ( ) { return replayer.loop },
+			set loop ( loop ) { replayer.loop = loop },
+		};
+
+		const controllers = this.#record.controllers;
+		controllers.recorded = folder.add( display, "recorded" ).disable( ).listen( );
+		controllers.record = folder.add( actions, "record" );
+		controllers.stop = folder.add( actions, "stop" );
+		controllers.save = folder.add( actions, "save" ).name( "save json" );
+		controllers.clearRecord = folder.add( actions, "clearRecord" ).name( "clear recording" );
+
+		controllers.replay = folder.add( display, "replay" ).disable( ).listen( );
+		controllers.replayRecord = folder.add( actions, "replayRecord" ).name( "load recording" );
+		controllers.load = folder.add( actions, "load" ).name( "load json" );
+		controllers.play = folder.add( actions, "play" );
+		controllers.pause = folder.add( actions, "pause" );
+		controllers.restart = folder.add( actions, "restart" );
+		controllers.speed = folder.add( settings, "speed", 0.1, 10, 0.1 );
+		controllers.loop = folder.add( settings, "loop" );
+		controllers.clearReplay = folder.add( actions, "clearReplay" ).name( "clear replay" );
+
+		logger.setCallbacks( { onStateChange: ( ) => this.#updateRecordState( ) } );
+		replayer.setCallbacks( { onStateChange: ( ) => this.#updateRecordState( ) } );
+		this.#updateRecordState( );
+	}
+
+	/**
+	 * Enables the record / replay actions available in the current state.
+	 */
+	#updateRecordState ( ) {
+		const { logger, replayer, controllers } = this.#record;
+		const recording = logger.recording;
+		const playing = replayer.playing;
+
+		controllers.record.enable( !recording && !playing );
+		controllers.stop.enable( recording );
+		controllers.save.enable( logger.hasLog );
+		controllers.clearRecord.enable( recording || logger.hasLog );
+
+		controllers.replayRecord.enable( logger.hasLog && !playing );
+		controllers.load.enable( !playing );
+		controllers.play.enable( replayer.hasLog && !playing && !recording );
+		controllers.pause.enable( playing );
+		controllers.restart.enable( replayer.hasLog && !recording );
+		controllers.clearReplay.enable( replayer.hasLog );
 	}
 
 	/**

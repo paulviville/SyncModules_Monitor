@@ -7,6 +7,8 @@ import GUI from './three/libs/lil-gui.module.min.js';
 import GUIRegistry, { GUICore } from './SyncModulesTUI/index.js';
 import GUIController from './GUIController.js';
 import MonitorController, { MONITOR_MODES } from './MonitorController.js';
+import ModulesLogger from './ModulesLogger.js';
+import ModulesReplayer from './ModulesReplayer.js';
 import ImageImportController from './SyncModulesViews/Controllers/ImageImportController.js';
 import { uuid } from './SyncModules/index.js';
 
@@ -112,8 +114,17 @@ const monitorController = new MonitorController( {
 } );
 window.monitorController = monitorController;
 
+const modulesLogger = new ModulesLogger( clientManager.modulesRegistry );
+const modulesReplayer = new ModulesReplayer( clientManager.modulesRegistry );
+/// no recording while a replay plays, no replay while recording
+modulesLogger.setCanRecord( ( ) => !modulesReplayer.playing );
+modulesReplayer.setCanPlay( ( ) => !modulesLogger.recording );
+window.modulesLogger = modulesLogger;
+window.modulesReplayer = modulesReplayer;
+
 const guiController = new GUIController( );
 guiController.addMonitoringPanel( monitorController );
+guiController.addRecordPanel( modulesLogger, modulesReplayer );
 guiController.modulesRegistry = clientManager.modulesRegistry;
 
 /// 1 / 2 / 3: modes, left / right: previous / next camera ( followed ), H: sidebar, F: fullscreen

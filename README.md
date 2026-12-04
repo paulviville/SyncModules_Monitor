@@ -16,6 +16,26 @@ Other modules stay editable from the sidebar.
 
 The frustum helper of a camera is hidden while rendering from it; the others stay visible.
 
+## Record / Replay
+
+Records every change of the modules of the joined instance and replays it to the whole instance.
+
+- **Record** ( `ModulesLogger` ): `record` takes a snapshot ( registry and module states ) and starts the clock, then every
+  change that is a command of its module is stored as `{ t, moduleUUID, change, data }` ( ms since the start ).
+  Local changes ( `ObjectModule.changes`, `PingModule.changes` ) are skipped. `stop` keeps the log, `save json` downloads it,
+  `clear recording` drops it.
+- **Replay** ( `ModulesReplayer` ): `load recording` takes the last recording, `load json` a saved file. `play` applies the
+  snapshot ( first time ) then each event at its time, scaled by `speed`. Events are applied here and **sent to the instance**:
+  every client sees the replay. `pause`, `restart` ( clock at 0, paused, modules back to the snapshot: modules created by the
+  log are removed, removed ones are added back ), `loop` restarts and plays at the end. No rewind. `clear replay` drops the log,
+  the modules stay as they are.
+- No recording while a replay plays, no replay while recording.
+- Modules the log does not know are left as they are. Live users still in the instance can change the replayed modules
+  ( their own camera ... ) at the same time.
+
+Log file: `{ version, recordedAt, duration, snapshot: { registry, modules: [ { UUID, type, state } ] }, events: [ { t, moduleUUID, change, data } ] }`.
+Files ( `FileModule`, meshes, glTF ) are stored whole: logs can be large.
+
 ## Keys
 
 | key | action |
