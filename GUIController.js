@@ -3,7 +3,6 @@ import GUI from './three/libs/lil-gui.module.min.js';
 import GUIRegistry from './SyncModulesTUI/index.js';
 import { ModuleTypes, uuid } from './SyncModules/index.js';
 import GLBImportController from './SyncModulesViews/Controllers/GLBImportController.js';
-import CameraModule from './SyncModules/CameraModule.js';
 import { MONITOR_MODES } from './MonitorController.js';
 
 const sidebar = document.getElementById('sidebar');
@@ -19,7 +18,7 @@ const sidebar = document.getElementById('sidebar');
 
 /**
  * Sidebar: connection, instances, monitoring, module creation and one folder per module ( GUIRegistry,
- * collapsed ). CameraModules belong to other users: their folders are read only.
+ * collapsed ). The GUI is an override: every module, CameraModules included, can be edited or deleted from it.
  */
 export default class GUIController {
 	#gui = new GUI( {
@@ -306,28 +305,6 @@ export default class GUIController {
 
 		this.#guiRegistry = new GUIRegistry( modulesRegistry, this.gui );
 		this.#guiRegistry.folder.close( );
-
-		/// registered after the GUIRegistry one: the module GUI exists when called
-		for ( const UUID of modulesRegistry.modules.keys( ) ) {
-			this.#lockCameraGUI( { UUID } );
-		}
-		modulesRegistry.setOnChange( modulesRegistry.commands.addModule,
-			( moduleData ) => this.#lockCameraGUI( moduleData )
-		);
-	}
-
-	/**
-	 * Disables every controller of a CameraModule GUI ( delete included ): cameras of other users are not
-	 * controlled from here.
-	 * @param {{ UUID: string }} moduleData
-	 */
-	#lockCameraGUI ( { UUID } ) {
-		if ( !( this.#moduleRegistry.getModule( UUID ) instanceof CameraModule ) ) {
-			return;
-		}
-
-		this.#guiRegistry.getGUI( UUID )?.folder.controllersRecursive( )
-			.forEach( controller => controller.disable( ) );
 	}
 
 	/**

@@ -3,8 +3,9 @@
 Monitoring client of SyncModules_Server, based on SyncModules_TUI: watch what the users of an instance see.
 
 The client has its own three.js camera ( orbit controls ) but no CameraModule: nothing about it is sent.
-Every CameraModule of the joined instance is listed; their GUI folders are read only ( cameras belong to their users ).
-Other modules stay editable from the sidebar.
+Every CameraModule of the joined instance is listed. Viewport controls ( orbit ) only move the client camera, in Overview:
+Follow and Grid never move a CameraModule. The sidebar is an override: every module, cameras included, can be moved or
+deleted from its GUI folder.
 
 ## Monitoring modes
 
