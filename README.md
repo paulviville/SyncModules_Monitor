@@ -14,6 +14,8 @@ deleted from its GUI folder.
   camera and the aspect of the window.
 - **Grid**: renders from every CameraModule, `rows = round( sqrt( n ) )`, `columns = ceil( n / rows )`
   ( swapped when the window is taller than wide ), label in the top left corner of each tile.
+  `grid`: `all` cameras, or a `subset` picked with one checkbox per camera ( `grid cameras` folder, removed when back to
+  `all` ). The subset starts with every current camera, cameras joining later are not added to it.
 
 The frustum helper of a camera is hidden while rendering from it; the others stay visible.
 

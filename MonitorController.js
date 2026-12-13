@@ -8,13 +8,13 @@ import CameraModule from './SyncModules/CameraModule.js';
 export const MONITOR_MODES = Object.freeze( {
 	overview: "Overview", /// own camera, orbit controls
 	follow: "Follow", /// renders from one CameraModule
-	grid: "Grid", /// renders from every CameraModule
+	grid: "Grid", /// renders from every CameraModule, or a subset
 } );
 
 /**
  * @typedef {Object} MonitorCallbacks
  * @property {( ) => void} [onCamerasChange] - a CameraModule was added, removed or relabeled
- * @property {( ) => void} [onStateChange] - mode or followed camera changed
+ * @property {( ) => void} [onStateChange] - mode, followed camera or grid selection changed
  */
 
 /**
@@ -45,6 +45,7 @@ export default class MonitorController {
 	#cameras = new Map( ); /// module UUID -> { module, unsubscribe }
 	#mode = MONITOR_MODES.overview;
 	#followedUUID;
+	#gridSubset; /// Set of module UUIDs shown in the grid, undefined: all cameras
 	#callbacks = { };
 
 	#renderCamera = new PerspectiveCamera( );
@@ -150,6 +151,47 @@ export default class MonitorController {
 		this.follow( UUIDs[ next ] );
 	}
 
+	/** @returns {boolean} true if the grid shows every camera, false if only a subset */
+	get gridAll ( ) {
+		return this.#gridSubset === undefined;
+	}
+
+	/**
+	 * Grid of every camera, or of a subset. The subset starts with the current cameras,
+	 * cameras added later are not in it.
+	 * @param {boolean} all
+	 */
+	set gridAll ( all ) {
+		if ( all == this.gridAll ) {
+			return;
+		}
+
+		this.#gridSubset = all ? undefined : new Set( this.#cameras.keys( ) );
+		this.#callbacks.onStateChange?.( );
+	}
+
+	/**
+	 * @param {string} UUID
+	 * @returns {boolean} true if the camera is shown in the grid
+	 */
+	isInGrid ( UUID ) {
+		return this.#cameras.has( UUID ) && ( this.#gridSubset?.has( UUID ) ?? true );
+	}
+
+	/**
+	 * Adds or removes a camera from the grid subset, no effect when the grid shows every camera.
+	 * @param {string} UUID
+	 * @param {boolean} inGrid
+	 */
+	setInGrid ( UUID, inGrid ) {
+		if ( this.#gridSubset === undefined || !this.#cameras.has( UUID ) || inGrid == this.#gridSubset.has( UUID ) ) {
+			return;
+		}
+
+		inGrid ? this.#gridSubset.add( UUID ) : this.#gridSubset.delete( UUID );
+		this.#callbacks.onStateChange?.( );
+	}
+
 	/**
 	 * Grid as square as possible: rows = round( sqrt( count ) ), columns = ceil( count / rows ),
 	 * swapped when the area is taller than wide.
@@ -187,6 +229,7 @@ export default class MonitorController {
 
 		camera.unsubscribe( );
 		this.#cameras.delete( UUID );
+		this.#gridSubset?.delete( UUID );
 		this.#callbacks.onCamerasChange?.( );
 
 		if ( UUID == this.#followedUUID ) {
@@ -225,7 +268,7 @@ export default class MonitorController {
 			case MONITOR_MODES.grid:
 				tiles = this.#gridTiles( width, height );
 				if ( tiles.length == 0 ) {
-					message = "No cameras";
+					message = this.#cameras.size == 0 ? "No cameras" : "No camera selected";
 				}
 				break;
 		}
@@ -250,7 +293,7 @@ export default class MonitorController {
 	 * @returns {Tile[]}
 	 */
 	#gridTiles ( width, height ) {
-		const modules = this.cameras;
+		const modules = this.cameras.filter( module => this.isInGrid( module.UUID ) );
 		if ( modules.length == 0 ) {
 			return [ ];
 		}

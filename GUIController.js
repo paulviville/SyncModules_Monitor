@@ -70,6 +70,9 @@ export default class GUIController {
 		mode: MONITOR_MODES.overview,
 		camera: "",
 		cameras: 0,
+		grid: "all",
+		gridFolder: undefined, /// one checkbox per camera, only for a subset
+		gridCameras: { }, /// module UUID -> shown in the grid
 	}
 
 	#record = {
@@ -175,7 +178,8 @@ export default class GUIController {
 	}
 
 	/**
-	 * Mode, followed camera and number of cameras of a MonitorController.
+	 * Mode, followed camera, number of cameras and grid cameras ( all, or a subset picked with
+	 * one checkbox per camera ) of a MonitorController.
 	 * @param {import( "./MonitorController.js" ).default} monitor
 	 */
 	addMonitoringPanel ( monitor ) {
@@ -188,6 +192,8 @@ export default class GUIController {
 			.onChange( ( mode ) => { monitor.mode = mode } );
 		controllers.camera = folder.add( this.#monitoring, "camera", { } );
 		controllers.cameras = folder.add( this.#monitoring, "cameras" ).disable( );
+		controllers.grid = folder.add( this.#monitoring, "grid", [ "all", "subset" ] )
+			.onChange( ( grid ) => { monitor.gridAll = grid == "all" } );
 
 		monitor.setCallbacks( {
 			onCamerasChange: ( ) => this.#updateMonitoringCameras( ),
@@ -218,6 +224,32 @@ export default class GUIController {
 
 		this.#monitoring.cameras = cameras.length;
 		controllers.cameras.updateDisplay( );
+
+		this.#updateGridCameras( );
+	}
+
+	/**
+	 * Grid subset: one checkbox per camera, rebuilt from the monitor. No folder when the grid shows every camera.
+	 */
+	#updateGridCameras ( ) {
+		const monitoring = this.#monitoring;
+		const monitor = monitoring.monitor;
+
+		monitoring.gridFolder?.destroy( );
+		monitoring.gridFolder = undefined;
+		monitoring.gridCameras = { };
+		if ( monitor.gridAll ) {
+			return;
+		}
+
+		const folder = monitoring.folder.addFolder( "grid cameras" );
+		monitoring.gridFolder = folder;
+		for ( const module of monitor.cameras ) {
+			monitoring.gridCameras[ module.UUID ] = monitor.isInGrid( module.UUID );
+			folder.add( monitoring.gridCameras, module.UUID )
+				.name( `${ module.label } ( ${ module.UUID.slice( 0, 8 ) } )` )
+				.onChange( ( inGrid ) => monitor.setInGrid( module.UUID, inGrid ) );
+		}
 	}
 
 	#updateMonitoringState ( ) {
@@ -226,6 +258,13 @@ export default class GUIController {
 		this.#monitoring.camera = monitor.followedUUID ?? "";
 		controllers.mode.updateDisplay( );
 		controllers.camera.updateDisplay( );
+
+		this.#monitoring.grid = monitor.gridAll ? "all" : "subset";
+		controllers.grid.updateDisplay( );
+		/// the checkboxes folder exists only for a subset
+		if ( monitor.gridAll == ( this.#monitoring.gridFolder !== undefined ) ) {
+			this.#updateGridCameras( );
+		}
 	}
 
 	#addConnectionPanel ( ) {
