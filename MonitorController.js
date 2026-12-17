@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector2, Vector3 } from './three/three.module.js';
-import CameraModule from './SyncModules/CameraModule.js';
+import CameraModule from './SyncModules/legacy/CameraModule.js';
 
 /**
  * View modes of the monitor.
